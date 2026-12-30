@@ -42,7 +42,7 @@
   const doneArt = document.getElementById("done-art");
   const doneWord = document.getElementById("done-word");
   const doneCaption = document.getElementById("done-caption");
-  const nextBtn = document.getElementById("next");
+  const card = window.TinyTapFx.celebration(celebrateEl, startRound);
 
   let round = { target: LETTERS[0], finished: false };
   let lastId = "";
@@ -56,6 +56,11 @@
       copy[j] = tmp;
     }
     return copy;
+  }
+
+  // The clip that names a letter: "A is for apple".
+  function letterClip(letter) {
+    return letter.id + "-for-" + letter.word.replace(/-/g, "");
   }
 
   function letterArt(letter) {
@@ -120,7 +125,7 @@
       button.style.setProperty("--tilt", (Math.random() * 8 - 4).toFixed(1) + "deg");
       button.setAttribute("aria-label", letter.glyph);
       button.innerHTML = letterArt(letter);
-      button.addEventListener("pointerup", onTap);
+      window.TinyTapFx.onTap(button, onTap);
       playfield.appendChild(button);
     });
   }
@@ -132,9 +137,12 @@
     }
 
     if (item.dataset.letter !== round.target.id) {
-      item.classList.remove("wobble");
-      void item.offsetWidth;
-      item.classList.add("wobble");
+      window.TinyTapFx.bump(item, "wobble");
+      // Say which letter that was, then ask again.
+      const tapped = LETTERS.filter(function (letter) {
+        return letter.id === item.dataset.letter;
+      })[0];
+      window.TinyTapVoice.nameThenPrompt(letterClip(tapped));
       return;
     }
 
@@ -152,26 +160,12 @@
     doneWord.textContent = target.glyph;
     doneCaption.textContent = target.glyph + " is for " + target.word;
     if (window.TinyTapVoice) {
-      window.TinyTapVoice.word(target.id + "-for-" + target.word.replace(/-/g, ""));
+      window.TinyTapVoice.word(letterClip(target));
     }
     window.setTimeout(function () {
-      celebrateEl.classList.add("show");
-      if (window.TinyTapFx) {
-        window.TinyTapFx.win(playfield);
-      }
+      card.show(playfield);
     }, 280);
   }
-
-  nextBtn.addEventListener("click", function (event) {
-    event.stopPropagation();
-    startRound();
-  });
-
-  celebrateEl.addEventListener("click", function () {
-    if (celebrateEl.classList.contains("show")) {
-      startRound();
-    }
-  });
 
   if (window.TinyTapFx) {
     window.TinyTapFx.hint(function () {

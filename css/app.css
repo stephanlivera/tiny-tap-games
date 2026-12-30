@@ -30,6 +30,9 @@
   --lift-big: drop-shadow(0 5px 0 rgba(45, 63, 69, 0.16));
   --btn: 3.4rem;
   --bar: 4.6rem;
+  /* The Home button is held down, so it never shrinks with the others. */
+  --home: max(3.6rem, var(--btn));
+  --flag-h: clamp(2rem, 6vw, 3.6rem);
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
@@ -93,10 +96,22 @@ button {
   font: inherit;
   color: inherit;
   touch-action: manipulation;
+  /* No link preview or text selection on a long press. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 button {
   cursor: pointer;
+}
+
+/* A smeared toddler tap must stay a tap, not turn into a scroll the browser
+   takes over. Game screens never scroll; the home menu still does. */
+.playfield,
+.playfield *,
+.hold-btn {
+  touch-action: none;
 }
 
 .visually-hidden {
@@ -134,6 +149,56 @@ button {
   display: block;
   width: 48%;
   height: 48%;
+}
+
+/* Press-and-hold buttons (js/tablet.js): a ring fills while held. */
+.topbar > a.paper-btn {
+  width: var(--home);
+  height: var(--home);
+}
+
+.hold-btn {
+  position: relative;
+}
+
+.hold-btn > .hold-ring {
+  position: absolute;
+  inset: -0.4rem;
+  width: calc(100% + 0.8rem);
+  height: calc(100% + 0.8rem);
+  overflow: visible;
+  opacity: 0;
+  transform: rotate(-90deg);
+}
+
+.hold-ring circle {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 10;
+  stroke-linecap: round;
+  /* Once round the circle: 2 x pi x 46. */
+  stroke-dasharray: 289.1;
+  stroke-dashoffset: 289.1;
+}
+
+.hold-btn.holding > .hold-ring {
+  opacity: 1;
+}
+
+/* Same time as HOLD_MS in js/tablet.js. */
+.hold-btn.holding > .hold-ring circle {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 800ms linear;
+}
+
+.hold-btn.not-yet {
+  animation: not-yet 420ms ease;
+}
+
+@keyframes not-yet {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg); }
+  75% { transform: rotate(10deg); }
 }
 
 .sound-btn .sound-slash {
@@ -178,7 +243,7 @@ button {
 
 .bunting i {
   width: clamp(1.6rem, 5vw, 3rem);
-  height: clamp(2rem, 6vw, 3.6rem);
+  height: var(--flag-h);
   margin-top: 0.8rem;
   background: var(--red);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
@@ -204,14 +269,16 @@ body.home {
   max-width: 72rem;
   min-height: 100dvh;
   margin: 0 auto;
+  /* The top clears the bunting's flags, whatever size they are. */
   padding:
-    calc(3.4rem + var(--safe-top))
+    calc(var(--flag-h) + 1.6rem + var(--safe-top))
     calc(1rem + var(--safe-right))
     calc(1.2rem + var(--safe-bottom))
     calc(1rem + var(--safe-left));
 }
 
 .home-page .bunting {
+  top: var(--safe-top);
   z-index: 1;
 }
 
@@ -236,25 +303,35 @@ body.home {
 .site-title span:nth-child(2) { background: var(--teal); transform: rotate(2deg); animation-delay: 80ms; }
 .site-title span:nth-child(3) { background: var(--purple); transform: rotate(-1.5deg); animation-delay: 160ms; }
 
+/* Wrapping rows rather than a grid, so a short last row sits in the middle.
+   The page scrolls when the cards need more room than the screen has. */
 .game-grid {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  grid-auto-rows: 1fr;
-  gap: clamp(0.9rem, 2.4vw, 1.6rem);
+  --cols: 2;
+  --gap: clamp(0.9rem, 2.4vw, 1.6rem);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
   margin-top: clamp(1rem, 3vh, 2rem);
-  min-height: 0;
 }
 
-@media (min-width: 900px), (orientation: landscape) and (max-height: 700px) {
+@media (min-width: 600px) {
   .game-grid {
-    grid-template-columns: repeat(3, 1fr);
+    --cols: 3;
+  }
+}
+
+@media (min-width: 900px), (min-width: 560px) and (max-height: 500px) {
+  .game-grid {
+    --cols: 4;
   }
 }
 
 .game-card {
   --card: var(--red);
   position: relative;
+  /* A hair under an equal share, so rounding never pushes one to a new row. */
+  flex: 0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols) - 0.5px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -281,6 +358,8 @@ body.home {
 .game-card:nth-child(7) { --card: var(--teal); --tilt: -1deg; animation-delay: 360ms; }
 .game-card:nth-child(8) { --card: var(--pink); --tilt: 1.1deg; animation-delay: 420ms; }
 .game-card:nth-child(9) { --card: var(--red); --tilt: -0.9deg; animation-delay: 480ms; }
+.game-card:nth-child(10) { --card: var(--blue); --tilt: 1.3deg; animation-delay: 540ms; }
+.game-card:nth-child(11) { --card: var(--green); --tilt: -1.1deg; animation-delay: 600ms; }
 
 .game-card:active {
   transform: rotate(var(--tilt, 0deg)) scale(0.95);
@@ -294,7 +373,7 @@ body.home {
 
 .card-art {
   position: relative;
-  width: min(62%, 11rem);
+  width: min(76%, 11rem, max(6.4rem, 17vh));
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--cream);
@@ -332,32 +411,17 @@ body.home {
   color: var(--ink-soft);
 }
 
-/* Fit the whole menu on one screen when there is room to do so. */
-@media (max-height: 1100px) {
-  .home-page {
-    height: 100dvh;
-    overflow: hidden;
-  }
-
-  .game-card {
-    min-height: 0;
-  }
-
-  .card-art {
-    width: auto;
-    height: min(70%, 11rem);
-    min-height: 0;
-  }
-}
-
 @media (max-height: 520px) {
+  :root {
+    --flag-h: 1.5rem;
+  }
+
   .home-page {
-    padding-top: calc(2.4rem + var(--safe-top));
+    padding-top: calc(var(--flag-h) + 1rem + var(--safe-top));
   }
 
   .bunting i {
     width: 1.3rem;
-    height: 1.5rem;
     margin-top: 0.55rem;
   }
 
@@ -465,9 +529,9 @@ body:has(.game-shell) {
   filter: var(--lift);
 }
 
-.prompt h1 {
-  margin: 0;
+.prompt-text {
   min-width: 0;
+  text-align: left;
   font-size: clamp(1.15rem, 3.6vw, 2rem);
   font-weight: 600;
   line-height: 1.1;
@@ -520,6 +584,7 @@ body:has(.game-shell) {
   justify-content: center;
   align-content: center;
   align-items: center;
+  gap: clamp(0.5rem, 3vw, 2.2rem);
   gap: clamp(0.5rem, 3cqi, 2.2rem);
   padding:
     calc(var(--bar) + var(--safe-top) + 0.4rem)
@@ -614,8 +679,9 @@ body:has(.game-shell) {
 
 .scene-picnic .blanket {
   position: absolute;
-  top: calc(var(--bar) + 0.2rem);
-  bottom: 1.6rem;
+  top: calc(var(--bar) + var(--safe-top) + 0.2rem);
+  /* Stops above the row of stars. */
+  bottom: calc(2.9rem + var(--safe-bottom));
   left: 3%;
   right: 3%;
   border-radius: 10px;
@@ -812,10 +878,17 @@ body:has(.game-shell) {
 .match-grid > :nth-child(11) { animation-delay: 700ms; }
 .match-grid > :nth-child(12) { animation-delay: 770ms; }
 
+/* Those delays are for landing only; replies to a tap start at once. */
+.playfield > button.wobble,
+.playfield > button.found,
+.playfield > button.burst { animation-delay: 0ms; }
+
 /* Idle hint: the right answer gives a little "over here" wiggle (js/fx.js). */
 .item.hint > .art,
 .balloon.hint > .art,
 .door.hint .doorway,
+.sorter-piece.hint .art,
+.sorter-hole.hint .art,
 .match-card.hint .match-back {
   animation: hint 1.2s ease-in-out;
 }
@@ -859,6 +932,11 @@ body:has(.game-shell) {
 .balloon .art {
   width: 100%;
   height: 100%;
+}
+
+/* Removed once it has played (arrive() in js/fx.js), so that a hint ending
+   does not make the balloon vanish and rise again. */
+.balloon.arriving > .art {
   animation: rise-in 900ms var(--spring) backwards;
 }
 
@@ -905,11 +983,6 @@ body:has(.game-shell) {
 
 /* ---------- Pop Party: balloons moved by games/party/game.js ---------- */
 
-.party-field {
-  /* A finger dragged across the sky pops balloons instead of scrolling. */
-  touch-action: none;
-}
-
 .party-balloon {
   position: absolute;
   left: 0;
@@ -936,7 +1009,7 @@ body:has(.game-shell) {
   height: 100%;
 }
 
-.party-balloon.fresh .party-body {
+.party-balloon .party-body.fresh {
   animation: pop-in 420ms var(--spring) backwards;
 }
 
@@ -1117,11 +1190,6 @@ body:has(.game-shell) {
 
 /* ---------- Car Wash ---------- */
 
-.wash-field {
-  /* Rubbing the car must not scroll or zoom the page. */
-  touch-action: none;
-}
-
 .scene-wash {
   background: linear-gradient(180deg, #a9d8e8 0%, var(--sky) 60%);
 }
@@ -1171,6 +1239,88 @@ body:has(.game-shell) {
 @supports (width: 1cqi) {
   .wash-car {
     width: min(42rem, 86cqi, 108cqb);
+  }
+}
+
+/* Sun and cloud to tap, only where there is empty sky for them. */
+.wash-sky {
+  position: absolute;
+  z-index: 1;
+  display: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  filter: var(--lift);
+}
+
+.wash-sky .art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wash-sun {
+  top: calc(var(--bar) + var(--safe-top) + 3%);
+  left: 7%;
+  width: min(30vw, 17vh);
+  aspect-ratio: 1;
+}
+
+.wash-cloud {
+  top: calc(var(--bar) + var(--safe-top) + 5%);
+  right: 6%;
+  width: min(40vw, 20vh);
+  aspect-ratio: 110 / 90;
+}
+
+.wash-sun.tapped .art {
+  animation: wash-spin 900ms var(--spring);
+}
+
+.wash-cloud.tapped .art {
+  animation: hop 520ms var(--spring);
+}
+
+.wash-drop {
+  position: absolute;
+  z-index: 1;
+  width: 0.7rem;
+  height: 1rem;
+  border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+  background: var(--blue);
+  pointer-events: none;
+  animation: wash-drop 800ms ease-in backwards;
+}
+
+@keyframes wash-spin {
+  from { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.12); }
+  to { transform: rotate(360deg) scale(1); }
+}
+
+@keyframes wash-drop {
+  0% { opacity: 0; transform: translateY(0) scale(0.4); }
+  20% { opacity: 1; transform: translateY(8px) scale(1); }
+  100% { opacity: 0; transform: translateY(26vh) scale(1); }
+}
+
+/* Upright screens: a bigger car higher up, on a deeper road. */
+@media (orientation: portrait) {
+  .wash-sky {
+    display: block;
+  }
+
+  .wash-car {
+    bottom: 27%;
+    width: min(46rem, 95vw);
+  }
+
+  .scene-wash .road {
+    height: 38%;
+  }
+
+  .scene-wash .verge {
+    bottom: 36%;
   }
 }
 
@@ -1281,6 +1431,7 @@ body:has(.game-shell) {
   display: flex;
   justify-content: center;
   align-items: flex-end;
+  gap: clamp(0.6rem, 3vw, 2rem);
   gap: clamp(0.6rem, 3cqi, 2rem);
   width: 100%;
   height: 100%;
@@ -1296,9 +1447,10 @@ body:has(.game-shell) {
   flex-direction: column;
   align-items: center;
   flex: 0 0 auto;
+  /* The vw/vh lines are for browsers without container units (iPadOS 15). */
+  width: min(15rem, 28vw, 46vh);
   width: min(15rem, 30cqi, 60cqb);
   aspect-ratio: 4 / 5;
-  touch-action: manipulation;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1313,11 +1465,36 @@ body:has(.game-shell) {
 .door:nth-child(5) { --wall: #f6cf8e; --roof: var(--teal); --paint: var(--orange); }
 
 .door-row[data-count="4"] .door {
+  width: min(13rem, 21vw, 43vh);
   width: min(13rem, 23cqi, 56cqb);
 }
 
 .door-row[data-count="5"] .door {
+  width: min(11.5rem, 17vw, 38vh);
   width: min(11.5rem, 18.5cqi, 50cqb);
+}
+
+/* Upright phones: two houses to a row, on a taller hill, so the doors stay
+   big. Same query as NARROW in games/peekaboo/game.js. */
+@media (max-width: 560px) and (orientation: portrait) {
+  .door-row {
+    flex-wrap: wrap;
+    align-content: center;
+    padding-bottom: 0;
+  }
+
+  .door-row[data-count] .door {
+    width: min(12rem, 40vw, 24vh);
+    width: min(12rem, 42cqi, 33cqb);
+  }
+
+  .door-row[data-count] .door-name {
+    font-size: 1.15rem;
+  }
+
+  .scene-street .ground {
+    height: 70%;
+  }
 }
 
 .door:active {
@@ -1380,6 +1557,7 @@ body:has(.game-shell) {
 }
 
 .door-name {
+  font-size: clamp(0.8rem, 2.4vw, 1.4rem);
   font-size: clamp(0.8rem, 2.6cqi, 1.4rem);
   font-weight: 700;
   color: var(--cream);
@@ -1437,8 +1615,17 @@ body:has(.game-shell) {
   z-index: 1;
   display: grid;
   grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  gap: clamp(0.5rem, 2.2vw, 1.3rem);
   gap: clamp(0.5rem, 2.4cqi, 1.3rem);
-  width: min(100%, calc(var(--cols, 4) * 11.5rem), calc(92cqb * var(--cols, 4) / var(--rows, 2)));
+  width: min(96%, calc(var(--cols, 4) * 13rem), calc(70vh * var(--cols, 4) / var(--rows, 2)));
+}
+
+/* Unlike the pairs of declarations above, this one needs @supports: a value
+   with var() in it is only checked once in use, too late to fall back. */
+@supports (width: 1cqb) {
+  .match-grid {
+    width: min(96%, calc(var(--cols, 4) * 13rem), calc(92cqb * var(--cols, 4) / var(--rows, 2)));
+  }
 }
 
 .match-card {
@@ -1504,6 +1691,268 @@ body:has(.game-shell) {
   animation: hop 460ms var(--spring);
 }
 
+
+/* ---------- Finger Paint ---------- */
+
+.scene-studio {
+  background: #f3d9b8;
+}
+
+.paint-shell {
+  --screen-h: 100vh;
+  --tool-gap: 0.4rem;
+  /* Six pots, and five stamps plus Clear: six across, or six down. */
+  --tool: min(5.6rem, calc((100vw - 1.6rem - var(--safe-left) - var(--safe-right) - 5 * var(--tool-gap)) / 6));
+}
+
+@supports (height: 100dvh) {
+  .paint-shell {
+    --screen-h: 100dvh;
+  }
+}
+
+/* No rounds here, so no stars. */
+.paint-shell .progress {
+  display: none;
+}
+
+.paint-field {
+  display: grid;
+  grid-template: "paper" minmax(0, 1fr) "pots" auto "stamps" auto / minmax(0, 1fr);
+  gap: 0.6rem;
+  place-content: stretch;
+  place-items: stretch;
+  padding-bottom: calc(0.8rem + var(--safe-bottom));
+}
+
+.paint-paper {
+  position: relative;
+  z-index: 1;
+  grid-area: paper;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #fffefb;
+  box-shadow: 0 5px 0 rgba(45, 63, 69, 0.16);
+}
+
+.paint-paper.fresh-sheet {
+  animation: fresh-sheet 420ms var(--spring);
+}
+
+@keyframes fresh-sheet {
+  from { transform: translateY(14px) rotate(-1deg); }
+  to { transform: translateY(0) rotate(0deg); }
+}
+
+/* A square bigger than the paper; games/paint/game.js sets its size. */
+.paint-canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  transform: translate(-50%, -50%);
+  cursor: crosshair;
+}
+
+.paint-pots,
+.paint-stamps {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  gap: var(--tool-gap);
+}
+
+.paint-pots { grid-area: pots; }
+.paint-stamps { grid-area: stamps; }
+
+.paint-tool {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--tool);
+  height: var(--tool);
+  padding: 0;
+  border: 0.28rem solid var(--cream);
+  border-radius: 50%;
+  background: var(--cream);
+  box-shadow: 0 3px 0 rgba(45, 63, 69, 0.2);
+  transition: border-color 120ms ease;
+}
+
+.paint-tool .art {
+  width: 88%;
+  height: 88%;
+}
+
+.paint-pot {
+  background: var(--paint);
+}
+
+.paint-stamp,
+.paint-clear {
+  border-radius: 24%;
+}
+
+.paint-tool[aria-pressed="true"] {
+  border-color: var(--ink);
+}
+
+.paint-tool.picked {
+  animation: bump 380ms var(--spring);
+}
+
+.paint-clear-icon {
+  width: 60%;
+  height: 60%;
+  color: var(--ink);
+}
+
+@media (orientation: landscape) {
+  .paint-shell {
+    --tool: min(
+      5.6rem,
+      calc((var(--screen-h) - var(--bar) - var(--safe-top) - var(--safe-bottom) - 1.4rem - 5 * var(--tool-gap)) / 6)
+    );
+  }
+
+  .paint-field {
+    grid-template: "pots paper stamps" minmax(0, 1fr) / auto minmax(0, 1fr) auto;
+  }
+
+  .paint-pots,
+  .paint-stamps {
+    flex-direction: column;
+  }
+}
+
+/* ---------- Shape Sorter ---------- */
+
+.playroom {
+  background: #dcebd2;
+}
+
+/* The gap here and the board's padding are also in games/sorter/game.js. */
+.sorter-field {
+  flex-flow: column nowrap;
+  gap: 14px;
+}
+
+.sorter-field.beside {
+  flex-direction: row;
+}
+
+.sorter-board {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  padding: 14px;
+  border-radius: 18px;
+  background:
+    repeating-linear-gradient(2deg, rgba(138, 95, 56, 0.1) 0 3px, transparent 3px 17px),
+    #d9a066;
+  box-shadow: 0 6px 0 #b27d48, 0 9px 0 rgba(45, 63, 69, 0.14);
+}
+
+.sorter-holes,
+.sorter-tray {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  justify-content: center;
+  width: calc(var(--cols, 3) * var(--slot, 6rem));
+}
+
+/* Above the board, so a dragged shape passes over it. */
+.sorter-tray {
+  position: relative;
+  z-index: 2;
+}
+
+.sorter-hole,
+.sorter-piece {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--slot, 6rem);
+  height: var(--slot, 6rem);
+  padding: calc(var(--slot, 6rem) * 0.04);
+  border: 0;
+  background: transparent;
+}
+
+.sorter-hole .art,
+.sorter-piece .art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A hole is the shape's outline alone, dark, with light on its lower edge. */
+.sorter-hole .art {
+  filter: drop-shadow(0 3px 0 rgba(255, 255, 255, 0.4));
+}
+
+.sorter-hole:not(.filled) .art path:nth-child(n + 2) {
+  display: none;
+}
+
+.sorter-hole.near .art {
+  scale: 1.08;
+}
+
+.sorter-hole.filled .art {
+  filter: none;
+  animation: hop 460ms var(--spring);
+}
+
+.sorter-hole.bump {
+  animation: bump 380ms var(--spring);
+}
+
+.sorter-piece {
+  cursor: grab;
+}
+
+.sorter-piece.dragging {
+  z-index: 3;
+  cursor: grabbing;
+}
+
+/* Same time as SNAP_MS in games/sorter/game.js. */
+.sorter-piece.gliding {
+  z-index: 2;
+  transition: transform 260ms ease-out;
+}
+
+.sorter-piece.placed {
+  visibility: hidden;
+}
+
+.sorter-body {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 28%;
+  filter: var(--lift-big);
+  transition: scale 140ms ease;
+}
+
+.sorter-piece.dragging .sorter-body {
+  scale: 1.1;
+}
+
+.sorter-piece.selected .sorter-body {
+  scale: 1.08;
+  background: rgba(255, 253, 247, 0.9);
+}
+
+.sorter-body.arriving {
+  animation: pop-in 460ms var(--spring) backwards;
+}
+
+.sorter-body.wobble {
+  animation: wobble 420ms ease;
+}
 
 /* ---------- Round complete ---------- */
 
@@ -1785,7 +2234,7 @@ body:has(.game-shell) {
     height: calc(var(--btn) * 0.8);
   }
 
-  .prompt h1 {
+  .prompt-text {
     font-size: 1.05rem;
   }
 
@@ -1799,19 +2248,36 @@ body:has(.game-shell) {
 @media (max-height: 500px) {
   :root {
     --btn: 2.8rem;
-    --bar: 3.6rem;
+    --bar: 3.9rem;
   }
 
   .topbar {
     padding-top: calc(0.4rem + var(--safe-top));
   }
 
-  .prompt h1 {
+  .prompt-text {
     font-size: 1.1rem;
   }
 
   .playfield {
     padding-bottom: calc(2.4rem + var(--safe-bottom));
+  }
+
+  .paint-field {
+    padding-bottom: calc(0.8rem + var(--safe-bottom));
+  }
+
+  /* Pairs: keep the cards on the blanket and the blanket off the stars. */
+  .match-field {
+    padding-bottom: calc(2.6rem + var(--safe-bottom));
+  }
+
+  .scene-picnic .blanket {
+    bottom: calc(2.3rem + var(--safe-bottom));
+  }
+
+  .progress {
+    bottom: calc(0.4rem + var(--safe-bottom));
   }
 
   .progress i {
@@ -1841,5 +2307,10 @@ body:has(.game-shell) {
     animation-iteration-count: 1 !important;
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
+  }
+
+  /* This one shows progress rather than decoration. */
+  .hold-btn.holding > .hold-ring circle {
+    transition-duration: 800ms !important;
   }
 }

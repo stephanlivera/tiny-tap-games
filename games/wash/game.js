@@ -35,7 +35,7 @@
   const sampleEl = document.getElementById("sample");
   const celebrateEl = document.getElementById("celebrate");
   const doneArt = document.getElementById("done-art");
-  const nextBtn = document.getElementById("next");
+  const card = fx.celebration(celebrateEl, startRound);
 
   let reduced = false;
   try {
@@ -53,9 +53,51 @@
   sponge.innerHTML = art.get("sponge");
   playfield.insertBefore(sponge, celebrateEl);
 
+  // A sun and a rain cloud to tap, filling the tall sky on upright screens
+  // (css/app.css hides them where the car needs the room).
+  function skyFriend(name, label, run) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "wash-sky wash-" + name;
+    el.setAttribute("aria-label", label);
+    el.innerHTML = art.get(name);
+    // Leave the sponge out of it.
+    el.addEventListener("pointerdown", function (event) {
+      event.stopPropagation();
+    });
+    fx.onTap(el, function () {
+      fx.bump(el, "tapped");
+      run(el);
+    });
+    playfield.insertBefore(el, car);
+  }
+
+  skyFriend("sun", "Sun", function (el) {
+    fx.good(el);
+  });
+  skyFriend("cloud", "Cloud", function (el) {
+    fx.tones([1047, 880, 784, 659], 0.08);
+    if (reduced) {
+      return;
+    }
+    const home = playfield.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    for (let i = 0; i < 9; i += 1) {
+      const drop = document.createElement("span");
+      drop.className = "wash-drop";
+      drop.style.left = box.left - home.left + box.width * rand(0.18, 0.82) + "px";
+      drop.style.top = box.top - home.top + box.height * 0.72 + "px";
+      drop.style.animationDelay = (i * 70).toFixed(0) + "ms";
+      drop.addEventListener("animationend", function () {
+        drop.remove();
+      });
+      playfield.insertBefore(drop, car);
+    }
+  });
+
   let setup = LEVELS[0];
   let splats = [];
-  let round = { finished: true, ready: false, shownAt: 0, cleaned: 0 };
+  let round = { finished: true, ready: false, cleaned: 0 };
   let paint = "";
   let game = 0;
   let lastBubble = 0;
@@ -196,7 +238,7 @@
   function startRound() {
     game += 1;
     setup = LEVELS[Math.min(fx.level(), LEVELS.length) - 1];
-    round = { finished: false, ready: false, shownAt: 0, cleaned: 0 };
+    round = { finished: false, ready: false, cleaned: 0 };
     celebrateEl.classList.remove("show");
     sponge.classList.remove("on");
 
@@ -243,31 +285,10 @@
       car.classList.add("leave");
     });
     later(2.1, function () {
-      round.shownAt = Date.now();
-      celebrateEl.classList.add("show");
       voice.word("well-done");
-      fx.win(playfield);
+      card.show(playfield);
     });
   }
-
-  // Rubbing carries on for a moment after the last splat. Do not let that
-  // skip the round-complete card before it has been seen.
-  function canDismiss() {
-    return celebrateEl.classList.contains("show") && Date.now() - round.shownAt > 900;
-  }
-
-  nextBtn.addEventListener("click", function (event) {
-    event.stopPropagation();
-    if (canDismiss()) {
-      startRound();
-    }
-  });
-
-  celebrateEl.addEventListener("click", function () {
-    if (canDismiss()) {
-      startRound();
-    }
-  });
 
   fx.hint(function () {
     return splats

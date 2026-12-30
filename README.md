@@ -29,12 +29,14 @@ On a tablet on the same network, use the computer's LAN address instead of `loca
 | Pop Party | Playable | Nothing. Just for fun |
 | Boop | Playable | Animal words, along the way. Mostly for fun |
 | Car Wash | Playable | Nothing. Just for fun |
+| Finger Paint | Playable | Colour words, along the way. Free painting |
+| Shape Sorter | Playable | Shape names, matching and dragging |
 
-Count the Things: tap each object once. The tally grows, then the round shows the numeral and the English word (`three`, `four`, …).
+Count the Things: tap each object once. Each tap counts aloud, then the round shows the numeral and the English word (`three`, `four`, …).
 
-Balloon Pop: pop every balloon of the colour in the prompt. Other colours wobble and stay. The round then shows the colour word.
+Balloon Pop: pop every balloon of the colour in the prompt. Other colours wobble, say their own name, and the prompt is repeated. The round then shows the colour word.
 
-Shape Hunt: tap the named shape. Other shapes wobble and stay.
+Shape Hunt: tap the named shape. Other shapes wobble and say their own name.
 
 Peekaboo Doors: tap a house door to open it. An animal and its English word are behind it.
 
@@ -50,7 +52,11 @@ Pop Party: balloons float up from the grass. Tap them, or drag a finger across t
 
 Boop: animals peek out of burrows in a meadow. Tap one and it squishes happily, the game says its name, and it ducks back down. Nobody gets hit. An animal that is missed just comes back later.
 
-Car Wash: a muddy car rolls in. Rub the mud with a finger (a soapy sponge follows it) until every splat is gone. Three taps on a splat also clean it. The car then beeps and drives away shiny.
+Car Wash: a muddy car rolls in. Rub the mud with a finger (a soapy sponge follows it) until every splat is gone. Three taps on a splat also clean it. The car then beeps and drives away shiny. On upright screens the sun and the cloud can be tapped too.
+
+Finger Paint: pick a pot and paint with a finger, or several. Stamps (star, heart, cat, rabbit, frog) go wherever the paper is tapped. Hold the blank-page button to start a new sheet. Paintings are not saved.
+
+Shape Sorter: drag each shape into the hole it fits; close is close enough. Tapping a shape and then a hole works too. A shape in the wrong hole says its name and slides back.
 
 ## Levels
 
@@ -62,14 +68,18 @@ Every game starts easy. Each time the row of five stars fills, the game moves up
 | Balloons | 5 balloons, pop 1–2 | 6, pop 2–3 | 7, pop 2–3 |
 | Shapes | 4 basic shapes | adds heart and oval, 5 on the board | adds rectangle and diamond, 6 on the board |
 | Peekaboo | 3 houses | 4 | 5 (4 on narrow phones) |
-| Pairs | 4 pairs | 5 | 6 |
+| Pairs | 2 pairs | 3 | 4 |
 | Letters | 8 letters, 4 tiles | 16 letters | all 26, 6 tiles |
 | Pop Party | pop 12, slow balloons | pop 16, faster | pop 20, fastest |
-| Boop | 3 burrows, 8 animals | 5 burrows, 10 animals, two up at once | 6 burrows, 12 animals, quicker |
+| Boop | 3 burrows, 8 animals | 5 burrows, 10 animals, two up at once | 6 burrows, 12 animals, a little quicker |
 | Car Wash | 5 splats of mud | 7, more rubbing each | 9, more again |
+| Shape Sorter | 3 shapes | 4, adds diamond | 5 or 6, adds oval and rectangle |
+
+Finger Paint has no levels.
 
 ## Helping little players
 
+- **Leaving a game:** hold the Home button for a moment until its ring fills. A quick tap only makes it wiggle, so nobody leaves by accident. Keyboards and screen readers can press it normally.
 - **Stuck?** After about 7 seconds with no tap, the game says the prompt again and the right answer wiggles. It tries three times, then goes quiet until the next tap.
 - **Locking the iPad to one game:** turn on Guided Access (Settings → Accessibility → Guided Access), open a game, then triple-click the side or home button to start it.
 
@@ -83,7 +93,11 @@ The service worker only runs over HTTPS (or on `localhost`). After adding, remov
 python3 scripts/update-sw.py
 ```
 
-It rewrites the file list and cache version in `sw.js`, so devices pick up the new copy.
+It rewrites the file list and cache version in `sw.js`, so devices pick up the new copy. To see whether that is needed without changing anything, run this check manually before every push (it exits with an error if `sw.js` is stale):
+
+```bash
+python3 scripts/update-sw.py --check
+```
 
 New voice clips: add lines to `scripts/voice.py` and run it. It only renders clips that are missing (`--force` redoes them all).
 

@@ -2,7 +2,7 @@
 // games keep working without a connection (car trips, planes, flaky wifi).
 // VERSION and FILES are written by scripts/update-sw.py. Run it after changing site files.
 
-const VERSION = "tiny-tap-94363e50dade";
+const VERSION = "tiny-tap-55c468f4cfcf";
 const FILES = [
   "./",
   "manifest.json",
@@ -144,12 +144,16 @@ const FILES = [
   "games/letters/",
   "games/match/game.js",
   "games/match/",
+  "games/paint/game.js",
+  "games/paint/",
   "games/party/game.js",
   "games/party/",
   "games/peekaboo/game.js",
   "games/peekaboo/",
   "games/shapes/game.js",
   "games/shapes/",
+  "games/sorter/game.js",
+  "games/sorter/",
   "games/wash/game.js",
   "games/wash/",
 ];
@@ -159,7 +163,12 @@ self.addEventListener("install", function (event) {
     caches
       .open(VERSION)
       .then(function (cache) {
-        return cache.addAll(FILES);
+        // Skip the browser's own HTTP cache, which may still hold old copies.
+        return cache.addAll(
+          FILES.map(function (url) {
+            return new Request(url, { cache: "reload" });
+          })
+        );
       })
       .then(function () {
         return self.skipWaiting();
@@ -216,7 +225,9 @@ function rangeReply(request, response) {
   });
 }
 
-// Answer from the cache straight away and refresh it in the background.
+// Answer from this version's cache, and from the network for anything not in it.
+// Cached files are never replaced one at a time: that would mix two releases.
+// A new release brings a new VERSION, and with it a whole new cache.
 self.addEventListener("fetch", function (event) {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) {
@@ -225,21 +236,7 @@ self.addEventListener("fetch", function (event) {
   event.respondWith(
     caches.open(VERSION).then(function (cache) {
       return cache.match(request, { ignoreSearch: true }).then(function (cached) {
-        const fresh = fetch(request)
-          .then(function (response) {
-            if (response.status === 200 && !request.headers.has("range")) {
-              cache.put(request, response.clone());
-            }
-            return response;
-          })
-          .catch(function () {
-            return cached;
-          });
-        if (cached) {
-          event.waitUntil(fresh.catch(function () {}));
-          return rangeReply(request, cached);
-        }
-        return fresh;
+        return cached ? rangeReply(request, cached) : fetch(request);
       });
     })
   );

@@ -235,6 +235,66 @@
       );
     },
 
+    // A smiling sun and a smiling cloud, for the Car Wash sky.
+    sun: function () {
+      var rays = "";
+      for (var i = 0; i < 10; i += 1) {
+        rays += '<path d="M50 4 L55 17 L45 17Z" transform="rotate(' + i * 36 + ' 50 50)"/>';
+      }
+      return wrap(
+        '<g fill="' + COLORS.orange + '" stroke="' + COLORS.orange + '" stroke-width="4" stroke-linejoin="round">' + rays + "</g>" +
+        '<circle cx="50" cy="50" r="29" fill="' + COLORS.yellow + '"/>' +
+        '<path d="M66 26 C78 34 83 50 76 63 C69 77 54 82 41 77 C60 74 72 54 66 26Z" fill="' + SHADE + '"/>' +
+        eye(41, 47) + eye(59, 47) + smile(50, 56, 12) + cheek(34, 56) + cheek(66, 56)
+      );
+    },
+
+    cloud: function () {
+      return wrap(
+        '<path d="M28 76 C14 76 6 67 7 56 C8 46 16 40 25 40 C28 26 40 18 54 20 C67 22 76 30 78 41 C92 40 102 48 102 59 C102 69 94 76 83 76Z" fill="' + CREAM + '"/>' +
+        '<path d="M7 60 C16 68 32 69 54 68 C76 69 94 68 102 60 C101 70 94 76 83 76 L28 76 C16 76 8 69 7 60Z" fill="' + SHADE + '"/>' +
+        eye(45, 48) + eye(65, 48) + smile(55, 56, 11) + cheek(37, 56) + cheek(73, 56),
+        "0 0 110 90"
+      );
+    },
+
+    // A paintbrush loaded with paint, for Finger Paint.
+    brush: function (fill) {
+      fill = fill || COLORS.red;
+      return wrap(
+        '<path d="M84 8 C90 10 92 16 89 21 L58 58 L46 48 L78 11 C80 9 82 8 84 8Z" fill="' + COLORS.yellow + '"/>' +
+        '<path d="M89 21 L58 58 L52 53 L88 13 C90 15 90 18 89 21Z" fill="' + SHADE + '"/>' +
+        '<path d="M46 48 L58 58 L51 67 L38 56Z" fill="' + COLORS.grey + '"/>' +
+        '<path d="M38 56 L51 67 C52 80 40 90 12 88 C22 82 20 74 24 66 C27 59 32 56 38 56Z" fill="' + fill + '"/>' +
+        '<path d="M51 67 C52 80 40 90 12 88 C30 86 42 78 45 62Z" fill="' + SHADE + '"/>'
+      );
+    },
+
+    // Brush and paint swirls, for the Finger Paint home tile.
+    painting: function () {
+      function swirl(d, fill) {
+        return '<path d="' + d + '" fill="none" stroke="' + fill + '" stroke-width="11" stroke-linecap="round"/>';
+      }
+      return wrap(
+        swirl("M10 34 C20 14 34 14 40 28 C44 38 54 34 58 24", COLORS.blue) +
+        swirl("M46 84 C58 72 68 92 88 74", COLORS.green) +
+        '<g transform="translate(6 4) scale(0.92)">' + ART.brush(COLORS.red) + "</g>"
+      );
+    },
+
+    // A wooden board with cutout holes, for the Shape Sorter home tile.
+    sorterBoard: function () {
+      var HOLE = "#8a5f38";
+      return wrap(
+        '<path d="M14 32 L86 30 C91 30 94 33 94 38 L93 84 C93 89 90 92 85 92 L15 92 C10 92 7 89 7 84 L7 39 C7 34 9 32 14 32Z" fill="#d9a066"/>' +
+        '<path d="M93 74 L93 84 C93 89 90 92 85 92 L15 92 C10 92 7 89 7 84 L7 80 C36 84 68 84 93 74Z" fill="' + SHADE + '"/>' +
+        '<circle cx="28" cy="61" r="13" fill="' + HOLE + '"/>' +
+        '<path d="M61 48 L85 48 L85 73 L61 73Z" fill="' + HOLE + '" stroke="' + HOLE + '" stroke-width="4" stroke-linejoin="round"/>' +
+        '<path d="M44 8 L62 40 L26 40Z" fill="' + COLORS.red + '" stroke="' + COLORS.red + '" stroke-width="7" stroke-linejoin="round"/>' +
+        '<path d="M44 8 L62 40 L44 40Z" fill="' + SHADE + '"/>'
+      );
+    },
+
     // A splat of mud.
     mud: function () {
       return wrap(
@@ -372,7 +432,55 @@
     },
   };
 
+  // ---------- Painting art onto a canvas ----------
+  // The site's Content-Security-Policy rules out turning SVG into an image, so
+  // read the shapes out of the markup above and draw them one by one. Handles
+  // path, circle and ellipse without transforms, which covers the animals,
+  // star and heart.
+
+  function shapePath(node) {
+    if (node.tagName === "path") {
+      return new Path2D(node.getAttribute("d"));
+    }
+    var x = Number(node.getAttribute("cx"));
+    var y = Number(node.getAttribute("cy"));
+    var rx = Number(node.getAttribute("rx") || node.getAttribute("r"));
+    var ry = Number(node.getAttribute("ry") || node.getAttribute("r"));
+    var path = new Path2D();
+    path.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    return path;
+  }
+
+  // Draw a piece of art centred on x, y, `size` wide, turned by `angle` radians.
+  function draw(ctx, markup, x, y, size, angle) {
+    var holder = document.createElement("div");
+    holder.innerHTML = markup;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle || 0);
+    ctx.scale(size / 100, size / 100);
+    ctx.translate(-50, -50);
+    holder.querySelectorAll("path, circle, ellipse").forEach(function (node) {
+      var path = shapePath(node);
+      var fill = node.getAttribute("fill") || "#000";
+      var stroke = node.getAttribute("stroke") || "none";
+      if (fill !== "none") {
+        ctx.fillStyle = fill;
+        ctx.fill(path);
+      }
+      if (stroke !== "none") {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = Number(node.getAttribute("stroke-width")) || 1;
+        ctx.lineCap = node.getAttribute("stroke-linecap") || "butt";
+        ctx.lineJoin = node.getAttribute("stroke-linejoin") || "miter";
+        ctx.stroke(path);
+      }
+    });
+    ctx.restore();
+  }
+
   root.TinyTapArt = {
+    draw: draw,
     INK: INK,
     CREAM: CREAM,
     colors: COLORS,

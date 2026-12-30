@@ -16,8 +16,9 @@
   // for a balloon to cross the screen, and the gap between new balloons.
   const LEVELS = [
     { goal: 12, live: 5, cross: 9, gap: 0.9 },
-    { goal: 16, live: 7, cross: 7.5, gap: 0.7 },
-    { goal: 20, live: 9, cross: 6.2, gap: 0.55 },
+    { goal: 16, live: 7, cross: 8.8, gap: 0.8 },
+    // The quickest balloons go 1.15 times faster, so about 7.5 seconds.
+    { goal: 20, live: 9, cross: 8.6, gap: 0.7 },
   ];
 
   const GIANT_TAPS = 3;
@@ -33,7 +34,7 @@
   const doneArt = document.getElementById("done-art");
   const doneCount = document.getElementById("done-count");
   const doneCaption = document.getElementById("done-caption");
-  const nextBtn = document.getElementById("next");
+  const card = fx.celebration(celebrateEl, startRound);
 
   let reduced = false;
   try {
@@ -45,7 +46,7 @@
   let base = 100;
   let balloons = [];
   let setup = LEVELS[0];
-  let round = { popped: 0, finished: true, shownAt: 0 };
+  let round = { popped: 0, finished: true };
   let spawnIn = 0;
   let sinceStar = 0;
   let sinceGiant = 0;
@@ -61,10 +62,33 @@
     return min + Math.random() * (max - min);
   }
 
+  // Balloons are placed in pixels, so when the screen turns, move each one to
+  // the same relative spot in the new space and keep it within the edges.
   function measure() {
+    const oldWidth = width;
+    const oldHeight = height;
+    if (!playfield.clientWidth || !playfield.clientHeight) {
+      return;
+    }
     width = playfield.clientWidth;
     height = playfield.clientHeight;
     base = Math.max(64, Math.min(150, width * 0.2, height * 0.19));
+    if (!oldWidth || !oldHeight || (oldWidth === width && oldHeight === height)) {
+      return;
+    }
+    const scaleX = width / oldWidth;
+    const scaleY = height / oldHeight;
+    balloons.forEach(function (b) {
+      if (b.dead) {
+        return;
+      }
+      b.x = Math.max(0, Math.min(width - b.w, b.x * scaleX));
+      // Down to just below the edge, where new balloons rise from.
+      b.y = Math.max(b.h * -0.5, Math.min(height + 4, b.y * scaleY));
+      b.vx *= scaleX;
+      b.vy *= scaleY;
+      place(b);
+    });
   }
 
   function live() {
@@ -118,7 +142,7 @@
       dead: false,
     };
     if (options.fresh) {
-      el.classList.add("fresh");
+      fx.arrive(body, "fresh");
     }
     place(balloon);
     playfield.appendChild(el);
@@ -363,7 +387,7 @@
     }
     event.preventDefault();
     if (round.finished) {
-      if (canDismiss()) {
+      if (card.ready()) {
         startRound();
       }
       return;
@@ -393,7 +417,7 @@
       b.el.remove();
     });
     balloons = [];
-    round = { popped: 0, finished: false, shownAt: 0 };
+    round = { popped: 0, finished: false };
     sinceStar = 0;
     sinceGiant = 0;
     nextStar = Math.round(rand(7, 10));
@@ -434,31 +458,10 @@
     doneCaption.textContent = "You popped " + count + " balloons";
 
     window.setTimeout(function () {
-      round.shownAt = Date.now();
-      celebrateEl.classList.add("show");
       voice.word("well-done");
-      fx.win(playfield);
+      card.show(playfield);
     }, 520 + rest.length * 70);
   }
-
-  // Fast tapping carries on for a moment after the last pop. Do not let those
-  // taps skip the round-complete card before it has been seen.
-  function canDismiss() {
-    return celebrateEl.classList.contains("show") && Date.now() - round.shownAt > 900;
-  }
-
-  nextBtn.addEventListener("click", function (event) {
-    event.stopPropagation();
-    if (canDismiss()) {
-      startRound();
-    }
-  });
-
-  celebrateEl.addEventListener("click", function () {
-    if (canDismiss()) {
-      startRound();
-    }
-  });
 
   // ---------- Frame loop ----------
 

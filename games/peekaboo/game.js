@@ -11,7 +11,8 @@
     };
   });
 
-  // Houses on the street, by level. Narrow portrait phones stop at four.
+  // Houses on the street, by level. Narrow portrait phones stop at four, which
+  // css/app.css stacks in two rows (.door-row) to keep the doors big.
   const LEVELS = [3, 4, 5];
   const NARROW = window.matchMedia("(max-width: 560px) and (orientation: portrait)");
 
@@ -21,7 +22,7 @@
   const celebrateEl = document.getElementById("celebrate");
   const doneArt = document.getElementById("done-art");
   const doneCaption = document.getElementById("done-caption");
-  const nextBtn = document.getElementById("next");
+  const card = window.TinyTapFx.celebration(celebrateEl, startRound);
 
   let round = { opened: 0, animals: [], finished: false };
 
@@ -89,7 +90,7 @@
       button.dataset.animal = animal.id;
       button.setAttribute("aria-label", "Closed door");
       button.innerHTML = house(animal);
-      button.addEventListener("pointerup", onTap);
+      window.TinyTapFx.onTap(button, onTap);
       doorsEl.appendChild(button);
     });
   }
@@ -139,23 +140,9 @@
       if (window.TinyTapVoice) {
         window.TinyTapVoice.word("well-done");
       }
-      celebrateEl.classList.add("show");
-      if (window.TinyTapFx) {
-        window.TinyTapFx.win(celebrateEl.parentNode);
-      }
+      card.show(celebrateEl.parentNode);
     }, 900);
   }
-
-  nextBtn.addEventListener("click", function (event) {
-    event.stopPropagation();
-    startRound();
-  });
-
-  celebrateEl.addEventListener("click", function () {
-    if (celebrateEl.classList.contains("show")) {
-      startRound();
-    }
-  });
 
   if (window.TinyTapFx) {
     window.TinyTapFx.hint(function () {

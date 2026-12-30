@@ -27,7 +27,7 @@
   const doneNum = document.getElementById("done-num");
   const doneWord = document.getElementById("done-word");
   const doneCaption = document.getElementById("done-caption");
-  const nextBtn = document.getElementById("next");
+  const card = window.TinyTapFx.celebration(celebrateEl, startRound);
 
   let round = {
     total: 1,
@@ -91,7 +91,7 @@
       button.style.setProperty("--tilt", (Math.random() * 16 - 8).toFixed(1) + "deg");
       button.setAttribute("aria-label", round.set.singular);
       button.innerHTML = round.set.art() + '<span class="num" aria-hidden="true"></span>';
-      button.addEventListener("pointerup", onTap);
+      window.TinyTapFx.onTap(button, onTap);
       playfield.appendChild(button);
     }
   }
@@ -114,6 +114,10 @@
     item.classList.add("counted");
     item.querySelector(".num").textContent = String(round.found);
     tallyEl.textContent = String(round.found);
+    // Count aloud. The last number is also the answer, so it is said just once.
+    if (window.TinyTapVoice) {
+      window.TinyTapVoice.word(NUMBER_WORDS[round.found]);
+    }
     if (window.TinyTapFx) {
       window.TinyTapFx.good(item);
       window.TinyTapFx.bump(tallyEl);
@@ -133,27 +137,10 @@
     // More than five things go in two even rows so each one stays big enough to count.
     doneArt.classList.toggle("rows", round.total > 5);
     doneArt.style.setProperty("--cols", String(Math.ceil(round.total / 2)));
-    if (window.TinyTapVoice) {
-      window.TinyTapVoice.word(NUMBER_WORDS[round.total]);
-    }
     window.setTimeout(function () {
-      celebrateEl.classList.add("show");
-      if (window.TinyTapFx) {
-        window.TinyTapFx.win(playfield);
-      }
+      card.show(playfield);
     }, 280);
   }
-
-  nextBtn.addEventListener("click", function (event) {
-    event.stopPropagation();
-    startRound();
-  });
-
-  celebrateEl.addEventListener("click", function () {
-    if (celebrateEl.classList.contains("show")) {
-      startRound();
-    }
-  });
 
   if (window.TinyTapFx) {
     window.TinyTapFx.hint(function () {

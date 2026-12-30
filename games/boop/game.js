@@ -11,10 +11,12 @@
   // By level: burrows, boops to finish a round, animals up at once, seconds an
   // animal stays up, and seconds between animals.
   const LEVELS = [
-    { burrows: 3, goal: 8, up: 1, stay: 2.6, gap: 0.7 },
-    { burrows: 5, goal: 10, up: 2, stay: 2.0, gap: 0.55 },
-    { burrows: 6, goal: 12, up: 2, stay: 1.5, gap: 0.45 },
+    { burrows: 3, goal: 8, up: 1, stay: 2.8, gap: 0.7 },
+    { burrows: 5, goal: 10, up: 2, stay: 2.6, gap: 0.6 },
+    { burrows: 6, goal: 12, up: 2, stay: 2.4, gap: 0.5 },
   ];
+  // No visit is ever shorter than this, whatever the level.
+  const MIN_STAY = 2.2;
 
   const playfield = document.getElementById("playfield");
   const tallyEl = document.getElementById("tally");
@@ -23,11 +25,11 @@
   const doneArt = document.getElementById("done-art");
   const doneCount = document.getElementById("done-count");
   const doneCaption = document.getElementById("done-caption");
-  const nextBtn = document.getElementById("next");
+  const card = fx.celebration(celebrateEl, startRound);
 
   let setup = LEVELS[0];
   let burrows = [];
-  let round = { booped: 0, finished: true, shownAt: 0, friends: [] };
+  let round = { booped: 0, finished: true, friends: [] };
   // Timers from an old round check this before doing anything.
   let game = 0;
   let lastBurrow = null;
@@ -71,9 +73,9 @@
       el.addEventListener("pointerdown", function () {
         tap(burrow);
       });
-      el.addEventListener("keydown", function (event) {
-        if (event.key === " " || event.key === "Enter") {
-          event.preventDefault();
+      // Clicks made by a keyboard or a screen reader.
+      el.addEventListener("click", function (event) {
+        if (event.detail === 0) {
           tap(burrow);
         }
       });
@@ -107,7 +109,7 @@
       burrow.el.classList.add("up");
       burrow.el.setAttribute("aria-label", name);
       const visit = burrow.visit;
-      later(setup.stay * rand(0.85, 1.15), function () {
+      later(Math.max(MIN_STAY, setup.stay * rand(0.85, 1.15)), function () {
         if (burrow.visit === visit && burrow.up) {
           hide(burrow);
         }
@@ -155,7 +157,7 @@
   function startRound() {
     game += 1;
     setup = LEVELS[Math.min(fx.level(), LEVELS.length) - 1];
-    round = { booped: 0, finished: false, shownAt: 0, friends: [] };
+    round = { booped: 0, finished: false, friends: [] };
     tallyEl.textContent = "0";
     celebrateEl.classList.remove("show");
     buildBurrows();
@@ -176,31 +178,10 @@
     doneCaption.textContent = "You found " + count + " friends";
     later(0.75, function () {
       burrows.forEach(hide);
-      round.shownAt = Date.now();
-      celebrateEl.classList.add("show");
       voice.word("well-done");
-      fx.win(playfield);
+      card.show(playfield);
     });
   }
-
-  // Fast tapping carries on for a moment after the last boop. Do not let those
-  // taps skip the round-complete card before it has been seen.
-  function canDismiss() {
-    return celebrateEl.classList.contains("show") && Date.now() - round.shownAt > 900;
-  }
-
-  nextBtn.addEventListener("click", function (event) {
-    event.stopPropagation();
-    if (canDismiss()) {
-      startRound();
-    }
-  });
-
-  celebrateEl.addEventListener("click", function () {
-    if (canDismiss()) {
-      startRound();
-    }
-  });
 
   fx.hint(function () {
     return burrows

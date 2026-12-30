@@ -26,7 +26,7 @@
   const doneArt = document.getElementById("done-art");
   const doneWord = document.getElementById("done-word");
   const doneCaption = document.getElementById("done-caption");
-  const nextBtn = document.getElementById("next");
+  const card = window.TinyTapFx.celebration(celebrateEl, startRound);
 
   let round = { target: SHAPES[0], fill: ART.colors.blue, finished: false };
   let lastId = "";
@@ -101,7 +101,7 @@
       button.style.setProperty("--tilt", (Math.random() * 10 - 5).toFixed(1) + "deg");
       button.setAttribute("aria-label", shape.name);
       button.innerHTML = shapeArt(shape);
-      button.addEventListener("pointerup", onTap);
+      window.TinyTapFx.onTap(button, onTap);
       playfield.appendChild(button);
     });
   }
@@ -113,9 +113,9 @@
     }
 
     if (item.dataset.shape !== round.target.id) {
-      item.classList.remove("wobble");
-      void item.offsetWidth;
-      item.classList.add("wobble");
+      window.TinyTapFx.bump(item, "wobble");
+      // Say which shape that was, then ask again.
+      window.TinyTapVoice.nameThenPrompt(item.dataset.shape);
       return;
     }
 
@@ -136,23 +136,9 @@
       window.TinyTapVoice.word(target.name);
     }
     window.setTimeout(function () {
-      celebrateEl.classList.add("show");
-      if (window.TinyTapFx) {
-        window.TinyTapFx.win(playfield);
-      }
+      card.show(playfield);
     }, 280);
   }
-
-  nextBtn.addEventListener("click", function (event) {
-    event.stopPropagation();
-    startRound();
-  });
-
-  celebrateEl.addEventListener("click", function () {
-    if (celebrateEl.classList.contains("show")) {
-      startRound();
-    }
-  });
 
   if (window.TinyTapFx) {
     window.TinyTapFx.hint(function () {

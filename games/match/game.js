@@ -13,7 +13,9 @@
   });
 
   // Pairs on the table, by level.
-  const LEVELS = [4, 5, 6];
+  const LEVELS = [2, 3, 4];
+  // How long two cards that do not match stay up to be looked at.
+  const LOOK_MS = 1500;
 
   const gridEl = document.getElementById("grid");
   const promptEl = document.getElementById("prompt");
@@ -21,14 +23,14 @@
   const celebrateEl = document.getElementById("celebrate");
   const doneArt = document.getElementById("done-art");
   const doneCaption = document.getElementById("done-caption");
-  const nextBtn = document.getElementById("next");
+  const card = window.TinyTapFx.celebration(celebrateEl, startRound);
   const playfield = document.getElementById("playfield");
 
   let pairCount = LEVELS[0];
   let cards = [];
   let flipped = [];
   let matchedCount = 0;
-  let resolving = false;
+  let closeTimer = 0;
   let finished = false;
 
   function shuffle(list) {
@@ -100,7 +102,7 @@
     cards = shuffle(deck);
     flipped = [];
     matchedCount = 0;
-    resolving = false;
+    window.clearTimeout(closeTimer);
     finished = false;
     celebrateEl.classList.remove("show");
     playfield.dataset.count = String(pairCount * 2);
@@ -120,33 +122,41 @@
       button.dataset.index = String(index);
       button.setAttribute("aria-label", "Hidden card");
       button.innerHTML = frontFace(pair) + backFace();
-      button.addEventListener("pointerup", onTap);
+      window.TinyTapFx.onTap(button, onTap);
       gridEl.appendChild(button);
     });
   }
 
+  // Turn two cards that did not match face down again.
+  function closeMismatch() {
+    window.clearTimeout(closeTimer);
+    flipped.forEach(function (tile) {
+      tile.classList.remove("flipped");
+      tile.setAttribute("aria-label", "Hidden card");
+    });
+    flipped = [];
+    updatePrompt();
+  }
+
   function onTap(event) {
-    const card = event.currentTarget;
-    if (finished || resolving) {
+    const tile = event.currentTarget;
+    if (finished || tile.classList.contains("flipped") || tile.classList.contains("matched")) {
       return;
     }
-    if (card.classList.contains("flipped") || card.classList.contains("matched")) {
-      return;
-    }
+    // Already on to the next card: no need to wait for the old two.
     if (flipped.length >= 2) {
-      return;
+      closeMismatch();
     }
 
-    card.classList.add("flipped");
-    card.setAttribute("aria-label", card.dataset.id);
-    flipped.push(card);
+    tile.classList.add("flipped");
+    tile.setAttribute("aria-label", tile.dataset.id);
+    flipped.push(tile);
     updatePrompt();
 
     if (flipped.length < 2) {
       return;
     }
 
-    resolving = true;
     const first = flipped[0];
     const second = flipped[1];
 
@@ -154,12 +164,12 @@
       first.classList.add("matched");
       second.classList.add("matched");
       if (window.TinyTapFx) {
+        // One chime for the pair, a sparkle on each card.
         window.TinyTapFx.good(first);
-        window.TinyTapFx.good(second);
+        window.TinyTapFx.sparkle(second);
       }
       matchedCount += 1;
       flipped = [];
-      resolving = false;
       updatePrompt();
       if (window.TinyTapVoice) {
         window.TinyTapVoice.word(first.dataset.id);
@@ -170,15 +180,7 @@
       return;
     }
 
-    window.setTimeout(function () {
-      first.classList.remove("flipped");
-      second.classList.remove("flipped");
-      first.setAttribute("aria-label", "Hidden card");
-      second.setAttribute("aria-label", "Hidden card");
-      flipped = [];
-      resolving = false;
-      updatePrompt();
-    }, 700);
+    closeTimer = window.setTimeout(closeMismatch, LOOK_MS);
   }
 
   function finishRound() {
@@ -201,23 +203,9 @@
       if (window.TinyTapVoice) {
         window.TinyTapVoice.word("well-done");
       }
-      celebrateEl.classList.add("show");
-      if (window.TinyTapFx) {
-        window.TinyTapFx.win(playfield);
-      }
+      card.show(playfield);
     }, 900);
   }
-
-  nextBtn.addEventListener("click", function (event) {
-    event.stopPropagation();
-    startRound();
-  });
-
-  celebrateEl.addEventListener("click", function () {
-    if (celebrateEl.classList.contains("show")) {
-      startRound();
-    }
-  });
 
   window.addEventListener("resize", layout);
 

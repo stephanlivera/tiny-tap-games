@@ -46,9 +46,57 @@
     if (!ctx) {
       return;
     }
-    if (ctx.state === "suspended" && ctx.resume) {
-      ctx.resume();
+    if (ctx.state === "running") {
+      ring(ctx, notes, gap);
+      return;
     }
+    // Asleep or interrupted: ring once it wakes, unless the moment has passed,
+    // so blocked chimes do not pile up and all sound together later.
+    var asked = Date.now();
+    wake(function () {
+      if (Date.now() - asked < 500 && !isMuted()) {
+        ring(ctx, notes, gap);
+      }
+    });
+  }
+
+  // iPad stops the sound engine for calls, Siri and app switches, and reports
+  // "interrupted" there rather than "suspended".
+  function wake(then) {
+    if (!audio || audio.state === "running" || audio.state === "closed" || !audio.resume) {
+      return;
+    }
+    try {
+      var result = audio.resume();
+      if (result && result.then) {
+        result.then(then || function () {}, function () {});
+      }
+    } catch (err) {}
+  }
+
+  ["pointerdown", "pointerup", "touchend", "click", "keydown"].forEach(function (name) {
+    document.addEventListener(
+      name,
+      function () {
+        // Some browsers only let these create a working sound engine.
+        if (name !== "pointerdown" && !isMuted()) {
+          context();
+        }
+        wake();
+      },
+      true
+    );
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) {
+      wake();
+    }
+  });
+  root.addEventListener("pageshow", function () {
+    wake();
+  });
+
+  function ring(ctx, notes, gap) {
     var start = ctx.currentTime + 0.02;
     notes.forEach(function (freq, index) {
       var at = start + index * gap;
@@ -219,15 +267,104 @@
     });
   }
 
-  document.addEventListener(
-    "pointerdown",
-    function () {
-      lastActivity = Date.now();
-      hintsGiven = 0;
-    },
-    true
-  );
+  function active() {
+    lastActivity = Date.now();
+    hintsGiven = 0;
+  }
+  document.addEventListener("pointerdown", active, true);
+  document.addEventListener("keydown", active, true);
   root.setInterval(checkIdle, 1000);
+
+  // ---------- Taps ----------
+
+  // Run on a finger or mouse release, and on clicks made by a keyboard or
+  // assistive tech (detail 0), without answering one tap twice.
+  function onTap(el, run) {
+    var last = 0;
+    el.addEventListener("pointerup", function (event) {
+      if (event.button > 0) {
+        return;
+      }
+      last = Date.now();
+      run(event);
+    });
+    el.addEventListener("click", function (event) {
+      if (event.detail === 0 && Date.now() - last > 500) {
+        run(event);
+      }
+    });
+  }
+
+  // Drop an entrance animation's class once it has played. If it stayed, the
+  // entrance would replay from invisible whenever another animation (a hint, a
+  // wobble) on the same element ended.
+  function arrive(el, className) {
+    el.classList.add(className);
+    el.addEventListener("animationend", function done(event) {
+      if (event.target === el || event.target.parentNode === el) {
+        el.classList.remove(className);
+        el.removeEventListener("animationend", done);
+      }
+    });
+  }
+
+  // ---------- Round complete ----------
+
+  // Excited tapping carries on after the last right answer. The card ignores
+  // taps until it has been up this long and the spoken word has finished.
+  var CARD_MIN = 1100;
+  var CARD_MAX = 2600;
+
+  // `next` runs when the card is tapped anywhere, including its Next button.
+  function celebration(card, next) {
+    var shownAt = 0;
+    var armed = false;
+
+    function ready() {
+      var age = Date.now() - shownAt;
+      if (!card.classList.contains("show") || age < CARD_MIN) {
+        return false;
+      }
+      var talking = root.TinyTapVoice && root.TinyTapVoice.speaking();
+      return !talking || age >= CARD_MAX;
+    }
+
+    // Only a tap that also began after the wait counts.
+    card.addEventListener("pointerdown", function () {
+      armed = ready();
+    });
+    onTap(card, function (event) {
+      if (event.type === "pointerup" ? armed : ready()) {
+        armed = false;
+        next();
+      }
+    });
+
+    return {
+      ready: ready,
+      show: function (field) {
+        shownAt = Date.now();
+        armed = false;
+        card.classList.add("show");
+        win(field);
+      },
+    };
+  }
+
+  // Confetti and a star, then a rising little tune once any speech is over.
+  function win(field) {
+    confetti(field);
+    addStar();
+    var tune = won >= STARS ? [523, 659, 784, 1047, 1319, 1568] : [523, 659, 784, 1047];
+    var play = function () {
+      tones(tune, 0.11);
+    };
+    if (root.TinyTapVoice) {
+      root.TinyTapVoice.whenQuiet(play);
+    } else {
+      play();
+    }
+  }
 
   progressRow();
 
@@ -268,12 +405,15 @@
       sparkle(el);
       tones([784, 1175], 0.09);
     },
-    // A finished round: confetti plus a rising little tune.
-    win: function (field) {
-      confetti(field);
-      addStar();
-      tones(won >= STARS ? [523, 659, 784, 1047, 1319, 1568] : [523, 659, 784, 1047], 0.11);
-    },
+    // Just the sparkle.
+    sparkle: sparkle,
+    // Wire up the round-complete card. Returns { show(field), ready() }.
+    // Speak the finish word before show(), so the tune waits for it.
+    celebration: celebration,
+    // Tap handler for game pieces: fingers, mice, keyboards, screen readers.
+    onTap: onTap,
+    // Play a one-time entrance animation class.
+    arrive: arrive,
     // Play soft bell notes (frequencies in Hz), `gap` seconds apart.
     tones: tones,
     // Restart a one-shot CSS animation class on an element.

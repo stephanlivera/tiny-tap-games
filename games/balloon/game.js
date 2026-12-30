@@ -41,7 +41,7 @@
   const doneArt = document.getElementById("done-art");
   const doneWord = document.getElementById("done-word");
   const doneCaption = document.getElementById("done-caption");
-  const nextBtn = document.getElementById("next");
+  const card = window.TinyTapFx.celebration(celebrateEl, startRound);
 
   let round = {
     target: COLORS[0],
@@ -133,7 +133,14 @@
       button.style.setProperty("--drift", (Math.random() * 18 - 4).toFixed(1) + "px");
       button.style.setProperty("--bob", (3.2 + Math.random() * 1.6).toFixed(2) + "s");
       button.innerHTML = balloonSvg(color);
-      button.addEventListener("pointerup", onTap);
+      window.TinyTapFx.arrive(button, "arriving");
+      window.TinyTapFx.onTap(button, onTap);
+      // The wobble replaces the bobbing, so clear it to let the bobbing go on.
+      button.addEventListener("animationend", function (event) {
+        if (event.animationName === "wobble") {
+          button.classList.remove("wobble");
+        }
+      });
       playfield.appendChild(button);
     });
   }
@@ -144,10 +151,11 @@
       return;
     }
 
+    window.TinyTapVoice.hush();
     if (balloon.dataset.color !== round.target.id) {
-      balloon.classList.remove("wobble");
-      void balloon.offsetWidth;
-      balloon.classList.add("wobble");
+      window.TinyTapFx.bump(balloon, "wobble");
+      // Say which colour that was, then ask again.
+      window.TinyTapVoice.nameThenPrompt(balloon.dataset.color);
       return;
     }
 
@@ -181,23 +189,9 @@
       }
     }, 240);
     window.setTimeout(function () {
-      celebrateEl.classList.add("show");
-      if (window.TinyTapFx) {
-        window.TinyTapFx.win(playfield);
-      }
+      card.show(playfield);
     }, 420);
   }
-
-  nextBtn.addEventListener("click", function (event) {
-    event.stopPropagation();
-    startRound();
-  });
-
-  celebrateEl.addEventListener("click", function () {
-    if (celebrateEl.classList.contains("show")) {
-      startRound();
-    }
-  });
 
   if (window.TinyTapFx) {
     window.TinyTapFx.hint(function () {
